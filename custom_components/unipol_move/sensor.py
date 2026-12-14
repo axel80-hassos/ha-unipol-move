@@ -112,6 +112,18 @@ def _period_attrs(movs: list[dict]) -> dict[str, Any]:
     return {"movimenti": len(movs), "transiti": len(tolls), "soste": len(parking), "parcheggi": _sum(parking)}
 
 
+def _parking_attrs(movs: list[dict]) -> dict[str, Any]:
+    parking = [m for m in movs if is_parking(m)]
+    return {
+        "soste": len(parking),
+        "elenco": [
+            {"data": _iso(m["data"]), "struttura": m["tratta"], "importo": m["importo"], "targa": m["targa"],
+             "da_addebitare": m["da_addebitare"]}
+            for m in parking
+        ],
+    }
+
+
 @dataclass(frozen=True, kw_only=True)
 class UnipolMoveSensorDescription(SensorEntityDescription):
     value_fn: Callable[[UnipolMoveData], Any]
@@ -170,6 +182,11 @@ SENSORS: tuple[UnipolMoveSensorDescription, ...] = (
     _money(
         "da_addebitare", "mdi:cash-clock", lambda d: d.total_to_be_charged,
         lambda d: {"movimenti": len(d.to_be_charged)},
+    ),
+    _money(
+        "parcheggi_mese", "mdi:parking",
+        lambda d: _sum([m for m in d.current_month if is_parking(m)]),
+        lambda d: _parking_attrs(d.current_month), reset="mese",
     ),
     UnipolMoveSensorDescription(
         key="transiti_mese", translation_key="transiti_mese",

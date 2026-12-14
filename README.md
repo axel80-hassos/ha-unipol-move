@@ -31,6 +31,7 @@ dall'area clienti [UnipolMove](https://www.unipolmove.it).
 | Pedaggi anno corrente | Totale dall'inizio dell'anno |
 | Pedaggi ultimi 12 mesi | Totale, con i mesi uno per uno e le tratte più frequenti negli attributi |
 | Transiti mese corrente | Numero di pedaggi del mese |
+| Parcheggi mese corrente | Spesa per i parcheggi del mese; numero di soste ed elenco negli attributi |
 | Da addebitare | Pedaggi non ancora addebitati sul conto |
 | Ultimo transito | Importo dell'ultimo pedaggio; tratta, orario e targa negli attributi |
 | Data ultimo transito | Quando è avvenuto l'ultimo pedaggio |

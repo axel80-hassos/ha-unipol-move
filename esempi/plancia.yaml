@@ -194,11 +194,8 @@ views:
             entities:
               - entity: sensor.unipol_move_transiti_mese_corrente
                 name: Transiti questo mese
-              - type: attribute
-                entity: sensor.unipol_move_pedaggi_mese_corrente
-                attribute: parcheggi
+              - entity: sensor.unipol_move_parcheggi_mese_corrente
                 name: Parcheggi questo mese
-                suffix: €
               - entity: sensor.unipol_move_pedaggi_ultimi_12_mesi
                 name: Ultimi 12 mesi
               - entity: sensor.unipol_move_fatturato_anno_corrente

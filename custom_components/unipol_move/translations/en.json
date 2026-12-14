@@ -53,6 +53,9 @@
       "da_addebitare": {
         "name": "To be charged"
       },
+      "parcheggi_mese": {
+        "name": "Parking this month"
+      },
       "transiti_mese": {
         "name": "Tolls count this month"
       },

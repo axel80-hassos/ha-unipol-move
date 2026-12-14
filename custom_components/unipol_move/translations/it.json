@@ -53,6 +53,9 @@
       "da_addebitare": {
         "name": "Da addebitare"
       },
+      "parcheggi_mese": {
+        "name": "Parcheggi mese corrente"
+      },
       "transiti_mese": {
         "name": "Transiti mese corrente"
       },
