@@ -451,19 +451,25 @@ class UnipolMoveApi:
 
         async def _run():
             movements: list[dict] = []
+            seen: set[str] = set()
             first: dict[str, Any] = {}
-            offset = 1
-            for _ in range(MAX_PAGES):
-                page = await self._get_movements_page(offset, PAGE_SIZE, interval, states)
+            # Con la v7 "offset" è il numero di pagina (1, 2, ...), non la posizione del movimento
+            for number in range(1, MAX_PAGES + 1):
+                page = await self._get_movements_page(number, PAGE_SIZE, interval, states)
                 if not first:
                     first = page if isinstance(page, dict) else {}
                 batch = page.get("listaMovimenti") if isinstance(page, dict) else None
                 if not batch:
                     break
-                movements.extend(m for m in batch if isinstance(m, dict))
-                if len(batch) < PAGE_SIZE:
+                added = 0
+                for mov in batch:
+                    sign = json.dumps(mov, sort_keys=True, default=str) if isinstance(mov, dict) else None
+                    if sign and sign not in seen:
+                        seen.add(sign)
+                        movements.append(mov)
+                        added += 1
+                if len(batch) < PAGE_SIZE or not added:
                     break
-                offset += PAGE_SIZE
             return movements, first
 
         return await self._with_relogin(_run)

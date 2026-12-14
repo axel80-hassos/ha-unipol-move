@@ -33,8 +33,8 @@ USER_AGENT = (
 
 # I transiti arrivano sul portale con qualche ora di ritardo: ogni 3 ore basta.
 UPDATE_INTERVAL = timedelta(hours=3)
-PAGE_SIZE = 100
-MAX_PAGES = 10
+PAGE_SIZE = 500
+MAX_PAGES = 6
 # Movimenti tenuti negli attributi per la card
 CARD_MOVEMENTS = 200
 
