@@ -11,9 +11,10 @@ dall'area clienti [UnipolMove](https://www.unipolmove.it).
 
 ## Cosa fa
 
-- Legge **tutti i transiti** degli ultimi 12 mesi: tratta, orario, importo, targa
+- Legge **tutti i movimenti** degli ultimi 12 mesi: pedaggi (tratta, orario, importo, targa)
+  e **parcheggi** pagati con il dispositivo (anche Area C e traghetti)
 - Legge le **fatture ufficiali** degli ultimi 3 anni e per ognuna separa
-  **pedaggi** e **costi fissi** (canone dei dispositivi)
+  **pedaggi**, **parcheggi** e **costi fissi** (canone dei dispositivi)
 - Totali per **mese**, **anno** e **ultimi 12 mesi**, anche **per targa** (più auto sullo stesso contratto)
 - Mostra quanto è **ancora da addebitare** sul conto
 - **Card per la plancia** con lo storico dei movimenti e delle fatture, con il rendiconto PDF
@@ -49,7 +50,9 @@ dall'area clienti [UnipolMove](https://www.unipolmove.it).
 | Pedaggi *TARGA* mese corrente | Uno per ogni targa trovata nei movimenti |
 | Pedaggi *TARGA* anno corrente | Utile per dividere la spesa tra più auto |
 
-I costi fissi sono calcolati come **totale fattura − pedaggi** della stessa fattura.
+I costi fissi sono calcolati come **totale fattura − pedaggi − parcheggi** della stessa fattura.
+I totali per periodo e per targa comprendono anche i parcheggi, che trovi separati negli attributi
+`parcheggi` (importo) e `soste` (numero); i transiti contano solo i pedaggi.
 Per le fatture più vecchie dei movimenti disponibili (circa 12 mesi) il dettaglio
 non si conosce e viene indicato come non disponibile, invece di essere stimato.
 
@@ -70,9 +73,12 @@ type: custom:unipol-move-card
 title: Ultimi movimenti   # facoltativo
 targa: AB123CD            # facoltativo: solo questa targa
 righe: 15                 # facoltativo: movimenti mostrati per mese
+categoria: parcheggi      # facoltativo: solo "parcheggi" o solo "pedaggi"
 ```
 
-**Fatture**, raggruppate per anno, con pedaggi e costi fissi di ognuna:
+Ogni movimento ha un'icona per tipo (pedaggio, parcheggio, Area C, traghetto).
+
+**Fatture**, raggruppate per anno, con pedaggi, parcheggi e costi fissi di ognuna:
 
 ```yaml
 type: custom:unipol-move-card
@@ -91,8 +97,8 @@ o per ricevere una notifica a ogni pedaggio:
 
 | Evento | Quando | Dati principali |
 |---|---|---|
-| `unipol_move_nuovo_movimento` | A ogni movimento mai visto prima | `data`, `ora`, `importo`, `targa`, `dispositivo`, `tratta`, `descrizione`, `fattura`, `id` |
-| `unipol_move_nuova_fattura` | A ogni nuova fattura, quando i suoi pedaggi sono collegati | `numero`, `periodo`, `data`, `totale`, `pedaggi`, `costi_fissi`, `stato` |
+| `unipol_move_nuovo_movimento` | A ogni movimento mai visto prima | `data`, `ora`, `importo`, `targa`, `dispositivo`, `tratta`, `categoria` (`pedaggio`, `parcheggio`, `area_c`, `traghetto`), `descrizione`, `fattura`, `id` |
+| `unipol_move_nuova_fattura` | A ogni nuova fattura, quando i suoi pedaggi sono collegati | `numero`, `periodo`, `data`, `totale`, `pedaggi`, `parcheggi`, `costi_fissi`, `stato` |
 
 Al primo avvio i dati già presenti vengono segnati come visti, senza lanciare eventi.
 Un movimento non viene annunciato una seconda volta quando passa da "da addebitare" ad "addebitato".

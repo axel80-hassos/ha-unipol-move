@@ -13,7 +13,7 @@ ENV_URL = f"{BASE_URL}/app/config/environment.json"
 LOGIN_URL = f"{BASE_URL}/login"
 LOGIN_PAGE = f"{BASE_URL}/app/login"
 MOVEMENTS_URL = (
-    f"{BASE_URL}/api/ut/prv/unipolmove/portale-tlpd/servizi-mobilita/v6/contratti/{{contract}}/movimenti"
+    f"{BASE_URL}/api/ut/prv/unipolmove/portale-tlpd/servizi-mobilita/v7/contratti/{{contract}}/movimenti"
 )
 REPORT_URL = (
     f"{BASE_URL}/api/us/prv/tpd/telepedaggio-us/post-vendita/v1/contratti/{{contract}}/movimenti/stampa"

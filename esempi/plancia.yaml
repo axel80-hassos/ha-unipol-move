@@ -154,7 +154,27 @@ views:
                   if (p.transiti && p.al) {
                     const d = new Date(p.al);
                     const t = new Date(d.getFullYear(), d.getMonth(), 15).getTime();
-                    tot[t] = (tot[t] || 0) + Number(p.importo);
+                    tot[t] = (tot[t] || 0) + Number(p.importo) - (Number(p.parcheggi) || 0);
+                  }
+                  return Object.entries(tot).map(([t, v]) => [Number(t), Math.round(v * 100) / 100]);
+              - entity: sensor.unipol_move_storico_fatture
+                name: Parcheggi
+                color: '#26a69a'
+                data_generator: |
+                  // Parcheggi (e Area C / traghetti) di ogni fattura + quelli ancora da addebitare
+                  const mesi = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+                  const tot = {};
+                  for (const f of entity.attributes.fatture || []) {
+                    const [m, y] = String(f.periodo || '').split(' ');
+                    if (!Number(f.parcheggi) || mesi.indexOf(m) < 0) continue;
+                    const t = new Date(+y, mesi.indexOf(m), 15).getTime();
+                    tot[t] = (tot[t] || 0) + Number(f.parcheggi);
+                  }
+                  const p = entity.attributes.da_addebitare || {};
+                  if (Number(p.parcheggi) && p.al) {
+                    const d = new Date(p.al);
+                    const t = new Date(d.getFullYear(), d.getMonth(), 15).getTime();
+                    tot[t] = (tot[t] || 0) + Number(p.parcheggi);
                   }
                   return Object.entries(tot).map(([t, v]) => [Number(t), Math.round(v * 100) / 100]);
               - entity: sensor.unipol_move_storico_fatture
@@ -174,6 +194,11 @@ views:
             entities:
               - entity: sensor.unipol_move_transiti_mese_corrente
                 name: Transiti questo mese
+              - type: attribute
+                entity: sensor.unipol_move_pedaggi_mese_corrente
+                attribute: parcheggi
+                name: Parcheggi questo mese
+                suffix: €
               - entity: sensor.unipol_move_pedaggi_ultimi_12_mesi
                 name: Ultimi 12 mesi
               - entity: sensor.unipol_move_fatturato_anno_corrente
@@ -239,4 +264,8 @@ views:
             icon: mdi:format-list-bulleted
           - type: custom:unipol-move-card
             title: Ultimi movimenti
+            righe: 10
+          - type: custom:unipol-move-card
+            title: Parcheggi
+            categoria: parcheggi
             righe: 10

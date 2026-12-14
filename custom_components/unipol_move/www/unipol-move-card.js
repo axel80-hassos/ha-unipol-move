@@ -6,6 +6,7 @@
  *   title: Pedaggi                 (facoltativo)
  *   targa: AB123CD                 (facoltativo: solo i movimenti di questa targa)
  *   righe: 15                      (facoltativo: movimenti mostrati per mese aperto)
+ *   categoria: parcheggi           (facoltativo: solo "parcheggi" o solo "pedaggi")
  *   entity: sensor.unipol_move_storico_movimenti   (facoltativo)
  *
  * Fatture, con rendiconto PDF dei transiti di ognuna:
@@ -17,6 +18,9 @@ const UM_DEFAULT_ENTITY = "sensor.unipol_move_storico_movimenti";
 const UM_INVOICE_ENTITY = "sensor.unipol_move_storico_fatture";
 const UM_MONTHS = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio",
   "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+const UM_ICONS = { pedaggio: "mdi:highway", parcheggio: "mdi:parking", area_c: "mdi:alpha-c-box-outline",
+  traghetto: "mdi:ferry", altro: "mdi:cash" };
+const UM_PARKING = ["parcheggio", "area_c", "traghetto"];
 
 class UnipolMoveCard extends HTMLElement {
   setConfig(config) {
@@ -65,7 +69,14 @@ class UnipolMoveCard extends HTMLElement {
       const t = String(this._config.targa).toUpperCase().replace(/\s/g, "");
       list = list.filter((m) => String(m.targa || "").toUpperCase().replace(/\s/g, "") === t);
     }
+    const cat = this._category();
+    if (cat) list = list.filter((m) => UM_PARKING.includes(m.categoria) === (cat === "parcheggi"));
     return list;
+  }
+
+  _category() {
+    const c = String(this._config.categoria || "").toLowerCase();
+    return c.startsWith("parchegg") || c.startsWith("sost") ? "parcheggi" : c.startsWith("pedagg") ? "pedaggi" : "";
   }
 
   _groups(list) {
@@ -129,7 +140,7 @@ class UnipolMoveCard extends HTMLElement {
       body = pending + (groups || '<div class="empty">Nessuna fattura negli ultimi 12 mesi</div>');
     }
     this.shadowRoot.innerHTML = `<ha-card header="${title}"><div class="list">${body}</div>
-      <div class="note">Totali dalle fatture ufficiali; costi fissi = totale − pedaggi. Il PDF è il rendiconto dei transiti generato dal sito.</div></ha-card>${this._style()}`;
+      <div class="note">Totali dalle fatture ufficiali; costi fissi = totale − pedaggi − parcheggi. Il PDF è il rendiconto dei transiti generato dal sito.</div></ha-card>${this._style()}`;
     this.shadowRoot.querySelectorAll("details").forEach((el) =>
       el.addEventListener("toggle", () => {
         el.open ? this._open.add(el.dataset.year) : this._open.delete(el.dataset.year);
@@ -140,12 +151,12 @@ class UnipolMoveCard extends HTMLElement {
 
   _invoice(f) {
     const split = f.pedaggi !== null && f.pedaggi !== undefined
-      ? `Pedaggi ${this._eur(f.pedaggi)} + costi fissi ${this._eur(f.costi_fissi)}${f.transiti ? ` · ${f.transiti} ${f.transiti === 1 ? "transito" : "transiti"}` : ""}`
+      ? `Pedaggi ${this._eur(f.pedaggi)}${Number(f.parcheggi) ? ` + parcheggi ${this._eur(f.parcheggi)}` : ""} + costi fissi ${this._eur(f.costi_fissi)}${f.transiti ? ` · ${f.transiti} ${f.transiti === 1 ? "transito" : "transiti"}` : ""}${f.soste ? ` · ${f.soste} ${f.soste === 1 ? "sosta" : "soste"}` : ""}`
       : "Dettaglio pedaggi non disponibile (oltre 12 mesi)";
     const state = f.stato ? ` · <span class="${/ADDEBITAT|PAGAT/i.test(f.stato) ? "ok" : "due"}">${this._esc(String(f.stato).toLowerCase())}</span>` : "";
     const plates = (f.targhe || []).length ? " · " + f.targhe.map((t) => this._esc(t)).join(", ") : "";
     const num = this._esc(f.numero);
-    const buttons = f.transiti
+    const buttons = f.movimenti
       ? `<button data-num="${num}" data-dl="0">Apri rendiconto</button><button data-num="${num}" data-dl="1">Scarica</button>`
       : "";
     return `
@@ -204,7 +215,8 @@ class UnipolMoveCard extends HTMLElement {
     if (!this.shadowRoot || !this._hass) return;
     if (this._invoices) return this._renderInvoices();
     const st = this._hass.states[this._config.entity];
-    const title = this._esc(this._config.title || (this._config.targa ? `Pedaggi ${this._config.targa}` : "Pedaggi Unipol Move"));
+    const what = this._category() === "parcheggi" ? "Parcheggi" : "Pedaggi";
+    const title = this._esc(this._config.title || (this._config.targa ? `${what} ${this._config.targa}` : `${what} Unipol Move`));
     if (!st) {
       this.shadowRoot.innerHTML = `<ha-card header="${title}"><div class="empty">Entità ${this._esc(this._config.entity)} non trovata</div></ha-card>${this._style()}`;
       return;
@@ -219,7 +231,7 @@ class UnipolMoveCard extends HTMLElement {
       const items = open ? g.items.slice(0, Number(this._config.righe) || 15).map((m) => `
         <div class="mov">
           <div class="when">${this._when(m.data)}</div>
-          <div class="route">${this._esc(m.tratta || "—")}${m.targa && !this._config.targa ? `<span class="plate">${this._esc(m.targa)}</span>` : ""}${m.da_addebitare ? '<span class="pend">da addebitare</span>' : ""}</div>
+          <div class="route"><ha-icon class="cat" icon="${UM_ICONS[m.categoria] || UM_ICONS.pedaggio}"></ha-icon>${this._esc(m.tratta || "—")}${m.targa && !this._config.targa ? `<span class="plate">${this._esc(m.targa)}</span>` : ""}${m.da_addebitare ? '<span class="pend">da addebitare</span>' : ""}</div>
           <div class="amt">${this._eur(m.importo)}</div>
         </div>`).join("") : "";
       const more = open && g.items.length > (Number(this._config.righe) || 15)
@@ -268,6 +280,7 @@ class UnipolMoveCard extends HTMLElement {
         border-bottom: 1px solid var(--divider-color); font-size: 14px; align-items: center; }
       .when { color: var(--secondary-text-color); font-size: 12px; }
       .route { overflow: hidden; text-overflow: ellipsis; }
+      .cat { --mdc-icon-size: 16px; margin-right: 6px; vertical-align: -2px; color: var(--secondary-text-color); }
       .amt { font-weight: 600; text-align: right; white-space: nowrap; }
       .plate, .pend { display: inline-block; margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 4px; }
       .plate { border: 1px solid var(--divider-color); font-family: monospace; }
@@ -307,6 +320,6 @@ if (!customElements.get("unipol-move-card")) {
   window.customCards.push({
     type: "unipol-move-card",
     name: "Unipol Move - Storico pedaggi",
-    description: "Pedaggi per mese (filtro per targa) oppure fatture con PDF (vista: fatture)",
+    description: "Pedaggi e parcheggi per mese (filtro per targa o categoria) oppure fatture con PDF (vista: fatture)",
   });
 }

@@ -35,6 +35,20 @@ def _sum(movs: list[dict]) -> float:
     return round(sum(m["importo"] or 0 for m in movs), 2)
 
 
+# Categorie di movimento che non sono pedaggi (vedi api._KIND_CATEGORIES)
+PARKING_CATEGORIES = ("parcheggio", "area_c", "traghetto")
+
+
+def is_parking(mov: dict) -> bool:
+    return mov.get("categoria") in PARKING_CATEGORIES
+
+
+def _split(movs: list[dict]) -> tuple[float, float]:
+    """(pedaggi, parcheggi e altri servizi) di un gruppo di movimenti."""
+    parking = [m for m in movs if is_parking(m)]
+    return round(_sum(movs) - _sum(parking), 2), _sum(parking)
+
+
 @dataclass
 class UnipolMoveData:
     """Movimenti normalizzati (più recenti prima) e dati grezzi per la diagnostica."""
@@ -91,7 +105,7 @@ class UnipolMoveData:
 
     # ---- fatture (ricostruite dai movimenti con numeroFattura) ----
     def invoices(self) -> list[dict]:
-        """Fatture ufficiali (se disponibili) con la parte pedaggi e la parte costi fissi."""
+        """Fatture ufficiali (se disponibili) con la parte pedaggi, parcheggi e costi fissi."""
         groups: dict[str, list[dict]] = defaultdict(list)
         for m in self.movements:
             if m.get("fattura"):
@@ -107,19 +121,23 @@ class UnipolMoveData:
             movs = groups.get(inv["numero"], [])
             seen.add(inv["numero"])
             if movs or (inv["competenza"] and inv["competenza"] >= covered_from):
-                tolls = _sum(movs)
-                fixed = round(inv["totale"] - tolls, 2)
+                tolls, parking = _split(movs)
+                fixed = round(inv["totale"] - tolls - parking, 2)
             else:
-                tolls = fixed = None
-            out.append(inv | _movs_info(movs) | {"importo": inv["totale"], "pedaggi": tolls, "costi_fissi": fixed})
+                tolls = parking = fixed = None
+            out.append(inv | _movs_info(movs) | {
+                "importo": inv["totale"], "pedaggi": tolls, "parcheggi": parking, "costi_fissi": fixed,
+            })
         # Senza elenco ufficiale (o fatture non ancora presenti): ricostruzione dai soli movimenti
         for number, movs in groups.items():
             if number in seen:
                 continue
             info = _movs_info(movs)
             al = info["al"]
+            tolls, parking = _split(movs)
             out.append(info | {
-                "numero": number, "importo": _sum(movs), "totale": None, "pedaggi": _sum(movs), "costi_fissi": None,
+                "numero": number, "importo": _sum(movs), "totale": None, "pedaggi": tolls, "parcheggi": parking,
+                "costi_fissi": None,
                 "data": None, "competenza": f"{al.year}-{al.month:02d}" if al else "", "stato": None,
                 "tipologia": "FATTURA", "id_documento": None,
             })
@@ -319,6 +337,7 @@ def movement_event(mov: dict, contract: str) -> dict[str, Any]:
         "da": mov.get("da"),
         "a": mov.get("a"),
         "tipo": mov.get("tipo"),
+        "categoria": mov.get("categoria"),
         "fattura": mov.get("fattura"),
         "da_addebitare": mov.get("da_addebitare"),
         "descrizione": f"UnipolMove · {mov.get('tratta') or 'movimento'}",
@@ -336,6 +355,7 @@ def invoice_event(inv: dict, contract: str) -> dict[str, Any]:
         "data": inv["data"].isoformat() if inv.get("data") else None,
         "totale": inv.get("totale") if inv.get("totale") is not None else inv.get("importo"),
         "pedaggi": inv.get("pedaggi"),
+        "parcheggi": inv.get("parcheggi"),
         "costi_fissi": inv.get("costi_fissi"),
         "stato": inv.get("stato"),
         "targhe": inv.get("targhe") or [],
@@ -346,6 +366,7 @@ def _movs_info(movs: list[dict]) -> dict[str, Any]:
     dates = [m["data"] for m in movs if m.get("data")]
     return {
         "transiti": sum(1 for m in movs if m.get("da") or m.get("a")),
+        "soste": sum(1 for m in movs if is_parking(m)),
         "movimenti": len(movs),
         "dal": min(dates).date() if dates else None,
         "al": max(dates).date() if dates else None,
