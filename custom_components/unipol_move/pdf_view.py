@@ -15,9 +15,12 @@ from pathlib import Path
 from aiohttp import web
 
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.const import KEY_HASS_USER
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
+from homeassistant.helpers import entity_registry as er
 
 from .api import UnipolMoveApiError
 from .const import CONF_HOLDER, DOMAIN
@@ -86,5 +89,48 @@ class UnipolMoveReportView(HomeAssistantView):
             headers={
                 "Content-Disposition": f'{disposition}; filename="{filename}"',
                 "Cache-Control": "private, max-age=600",
+            },
+        )
+
+
+class UnipolMoveInvoiceView(HomeAssistantView):
+    """Fattura originale del contratto associato al sensore selezionato."""
+
+    url = "/api/unipol_move/fattura/{entity_id}/{number}"
+    name = "api:unipol_move:fattura"
+    requires_auth = True
+
+    async def get(self, request: web.Request, entity_id: str, number: str) -> web.Response:
+        hass: HomeAssistant = request.app[KEY_HASS]
+        if not _SAFE.fullmatch(number):
+            return web.Response(status=400)
+        user = request.get(KEY_HASS_USER)
+        if user is None or not user.is_active or not user.permissions.check_entity(entity_id, POLICY_READ):
+            return web.Response(status=403)
+        registered = er.async_get(hass).async_get(entity_id)
+        if registered is None or registered.platform != DOMAIN or not registered.config_entry_id:
+            return web.Response(status=404)
+        entry = hass.config_entries.async_get_entry(registered.config_entry_id)
+        if (
+            entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED
+            or registered.unique_id != f"{entry.unique_id}_storico_fatture"
+            or not entry.runtime_data.data
+        ):
+            return web.Response(status=404)
+        coordinator = entry.runtime_data
+        matches = [invoice for invoice in coordinator.data.official if invoice["numero"] == number]
+        if len(matches) != 1 or not matches[0].get("id_documento"):
+            return web.Response(status=404)
+        try:
+            pdf = await coordinator.api.get_invoice_pdf(matches[0]["id_documento"])
+        except UnipolMoveApiError:
+            return web.Response(status=502, text="Fattura originale non disponibile")
+        return web.Response(
+            body=pdf,
+            content_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="UnipolMove_Fattura_{number}.pdf"',
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
             },
         )

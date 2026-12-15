@@ -20,7 +20,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import UnipolMoveApi
 from .const import CONF_CONTRACT_ID, DOMAIN, SERVICE_RESEND_INVOICES, SERVICE_RESEND_MOVEMENTS
 from .coordinator import UnipolMoveConfigEntry, UnipolMoveCoordinator
-from .pdf_view import UnipolMoveReportView
+from .pdf_view import UnipolMoveInvoiceView, UnipolMoveReportView
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -48,6 +48,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
     if data.get("frontend_registered"):
         return
     hass.http.register_view(UnipolMoveReportView())
+    hass.http.register_view(UnipolMoveInvoiceView())
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
     )

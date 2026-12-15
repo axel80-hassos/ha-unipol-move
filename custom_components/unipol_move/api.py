@@ -15,6 +15,7 @@ import re
 import uuid
 from datetime import date, datetime
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 from yarl import URL
@@ -24,6 +25,8 @@ from .const import (
     BASE_URL,
     ENV_URL,
     INVOICES_URL,
+    INVOICE_PDF_URL,
+    MAX_INVOICE_PDF_BYTES,
     LOGIN_PAGE,
     LOGIN_URL,
     MAX_PAGES,
@@ -422,6 +425,41 @@ class UnipolMoveApi:
     async def fetch_invoices(self) -> list[dict]:
         """Elenco ufficiale delle fatture (ultimi 3 anni), appiattito."""
         return flatten_invoices(await self._with_relogin(self._get_invoices))
+
+    async def get_invoice_pdf(self, document_id: str) -> bytes:
+        """Scarica il documento originale, distinto dal rendiconto dei transiti."""
+        if not isinstance(document_id, str) or document_id.strip() in ("", ".", ".."):
+            raise UnipolMoveApiError("Identificativo documento non valido")
+        url = INVOICE_PDF_URL.format(
+            contract=quote(self.contract_id, safe=""), document=quote(document_id, safe="")
+        )
+
+        async def _run() -> bytes:
+            headers = await self._report_headers()
+            headers.pop("Content-Type", None)
+            headers["Accept"] = "*/*"
+            try:
+                async with self._session.get(
+                    url, headers=headers, timeout=_TIMEOUT, allow_redirects=False
+                ) as resp:
+                    if resp.status in (401, 403):
+                        raise UnipolMoveAuthError("sessione scaduta")
+                    if resp.status >= 500:
+                        raise UnipolMoveServerError(f"fattura: HTTP {resp.status}")
+                    if resp.status != 200:
+                        raise UnipolMoveApiError(f"fattura: HTTP {resp.status}")
+                    body = bytearray()
+                    async for chunk in resp.content.iter_chunked(64 * 1024):
+                        if len(body) + len(chunk) > MAX_INVOICE_PDF_BYTES:
+                            raise UnipolMoveApiError("Fattura troppo grande")
+                        body.extend(chunk)
+            except (aiohttp.ClientError, TimeoutError) as err:
+                raise UnipolMoveApiError("Download fattura non riuscito") from err
+            if body.lstrip().startswith(b"<"):
+                raise UnipolMoveAuthError("sessione scaduta (risposta HTML)")
+            return extract_pdf(bytes(body))
+
+        return await self._with_relogin(_run)
 
     async def get_report_pdf(self, raw_movements: list[dict], holder: str) -> bytes:
         """PDF del sito ("stampa movimenti") per i movimenti indicati."""

@@ -140,13 +140,13 @@ class UnipolMoveCard extends HTMLElement {
       body = pending + (groups || '<div class="empty">Nessuna fattura negli ultimi 12 mesi</div>');
     }
     this.shadowRoot.innerHTML = `<ha-card header="${title}"><div class="list">${body}</div>
-      <div class="note">Totali dalle fatture ufficiali; costi fissi = totale − pedaggi − parcheggi. Il PDF è il rendiconto dei transiti generato dal sito.</div></ha-card>${this._style()}`;
+      <div class="note">Totali dalle fatture ufficiali; costi fissi = totale − pedaggi − parcheggi. La fattura originale e il rendiconto dei transiti generato dal sito sono documenti distinti.</div></ha-card>${this._style()}`;
     this.shadowRoot.querySelectorAll("details").forEach((el) =>
       el.addEventListener("toggle", () => {
         el.open ? this._open.add(el.dataset.year) : this._open.delete(el.dataset.year);
       }));
     this.shadowRoot.querySelectorAll("button[data-num]").forEach((btn) =>
-      btn.addEventListener("click", () => this._pdf(btn.dataset.num, btn.dataset.dl === "1", btn)));
+      btn.addEventListener("click", () => this._pdf(btn.dataset.num, btn.dataset.dl === "1", btn, btn.dataset.doc === "fattura")));
   }
 
   _invoice(f) {
@@ -156,8 +156,11 @@ class UnipolMoveCard extends HTMLElement {
     const state = f.stato ? ` · <span class="${/ADDEBITAT|PAGAT/i.test(f.stato) ? "ok" : "due"}">${this._esc(String(f.stato).toLowerCase())}</span>` : "";
     const plates = (f.targhe || []).length ? " · " + f.targhe.map((t) => this._esc(t)).join(", ") : "";
     const num = this._esc(f.numero);
+    const original = f.pdf_disponibile
+      ? `<button data-num="${num}" data-dl="0" data-doc="fattura">Apri fattura</button><button data-num="${num}" data-dl="1" data-doc="fattura">Scarica fattura</button>`
+      : "";
     const buttons = f.movimenti
-      ? `<button data-num="${num}" data-dl="0">Apri rendiconto</button><button data-num="${num}" data-dl="1">Scarica</button>`
+      ? `<button data-num="${num}" data-dl="0">Apri rendiconto</button><button data-num="${num}" data-dl="1">Scarica rendiconto</button>`
       : "";
     return `
       <div class="inv">
@@ -166,12 +169,12 @@ class UnipolMoveCard extends HTMLElement {
           <div class="sub">Fattura n. ${num}${state}${plates}</div>
           <div class="sub">${split}</div>
         </div>
-        <div class="actions">${buttons}</div>
+        <div class="actions">${original}${buttons}</div>
       </div>`;
   }
 
-  async _pdf(numero, download, btn) {
-    const key = numero + download;
+  async _pdf(numero, download, btn, original = false) {
+    const key = numero + download + original;
     if (this._busy.has(key)) return;
     this._busy.add(key);
     const label = btn.textContent;
@@ -180,9 +183,12 @@ class UnipolMoveCard extends HTMLElement {
     // La finestra va aperta subito, altrimenti il browser la blocca come popup
     const win = download ? null : window.open("", "_blank");
     try {
-      const resp = await this._hass.fetchWithAuth(
-        `/api/unipol_move/rendiconto/${encodeURIComponent(numero)}${download ? "?download=1" : ""}`);
+      const path = original
+        ? `/api/unipol_move/fattura/${encodeURIComponent(this._config.entity)}/${encodeURIComponent(numero)}`
+        : `/api/unipol_move/rendiconto/${encodeURIComponent(numero)}${download ? "?download=1" : ""}`;
+      const resp = await this._hass.fetchWithAuth(path);
       if (!resp.ok) throw new Error((await resp.text()) || `HTTP ${resp.status}`);
+      if (original && !/^application\/pdf(?:;|$)/i.test(resp.headers.get("Content-Type") || "")) throw new Error("Risposta non PDF");
       const blob = await resp.blob();
       const url = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
       if (download) {

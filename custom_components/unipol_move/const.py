@@ -21,6 +21,11 @@ REPORT_URL = (
 INVOICES_URL = (
     f"{BASE_URL}/api/us/prv/tpd/telepedaggio-us/post-vendita/v3/contratti/{{contract}}/fatture"
 )
+INVOICE_PDF_URL = (
+    f"{BASE_URL}/api/us/prv/tpd/telepedaggio-us/post-vendita/v1/contratti/"
+    "{contract}/fatture/id/{document}"
+)
+MAX_INVOICE_PDF_BYTES = 20 * 1024 * 1024
 MOVEMENTS_REFERER = f"{BASE_URL}/app/post-vendita/homepage/movements"
 
 # Stati pagamento usati dal sito: 0 = da addebitare, 1 = addebitato, 3/4 = altri stati
