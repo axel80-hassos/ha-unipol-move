@@ -292,15 +292,19 @@ class UnipolMoveCard extends HTMLElement {
       summary::-webkit-details-marker { display: none; }
       summary::before { content: "▸"; display: inline-block; width: 1.1em; transition: transform .15s; }
       details[open] summary::before { transform: rotate(90deg); }
-      .inv { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      .inv { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
         padding: 10px 0; border-bottom: 1px solid var(--divider-color); }
       .inv:last-child { border-bottom: none; }
       .inv.pending { margin: 0 8px 8px; padding: 10px 12px; border: none; border-radius: 8px;
         background: rgba(255,166,0,.12); border-left: 3px solid #ffa600; }
-      .info { min-width: 0; }
+      .info { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
       .headline { font-weight: 500; }
       .sub { font-size: .85em; color: var(--secondary-text-color); margin-top: 2px; }
-      .actions { display: flex; gap: 8px; flex-shrink: 0; }
+      .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex: 1 1 300px; min-width: 0; gap: 8px; }
+      .actions:empty { display: none; }
+      .actions button { min-width: 0; min-height: 40px; white-space: normal; overflow-wrap: anywhere; }
+      .actions button:only-child { grid-column: 1 / -1; }
       button { background: var(--primary-color); color: var(--text-primary-color, #fff); border: none;
         border-radius: 6px; padding: 8px 12px; font: inherit; font-size: .9em; cursor: pointer; }
       button:hover { filter: brightness(1.1); }
@@ -309,7 +313,6 @@ class UnipolMoveCard extends HTMLElement {
       .ok { color: var(--success-color, #43a047); }
       .due { color: var(--warning-color, #ffa600); font-weight: 600; }
       .note { padding: 0 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
-      @media (max-width: 500px) { .inv { flex-direction: column; align-items: flex-start; } }
     </style>`;
   }
 }
